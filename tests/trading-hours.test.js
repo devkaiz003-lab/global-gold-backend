@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { getTradingStatus } from '../src/middleware/trading-hours.js';
 
-const timezone = 'America/Los_Angeles';
+const timezone = 'Etc/GMT+8';
 
 test('Friday at 22:00 UTC starts the weekend closure', () => {
   const status = getTradingStatus(new Date('2027-01-01T22:00:00.000Z'), timezone);
