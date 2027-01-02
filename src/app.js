@@ -1,8 +1,8 @@
-﻿import { randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import express from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
-import { rateLimit } from 'express-rate-limit';
+import rateLimit from 'express-rate-limit';
 import { env } from './config/env.js';
 import api from './routes/api.js';
 import { root, health, ready, databaseCheck } from './controllers/core.js';
@@ -11,7 +11,7 @@ import { notFound, errorHandler } from './middleware/errors.js';
 export const app = express();
 
 app.disable('x-powered-by');
-// Railway terminates TLS and forwards requests through one trusted proxy.
+// Railway's edge proxy is the single trusted hop in front of this service.
 app.set('trust proxy', 1);
 
 app.use((req, res, next) => {
@@ -28,7 +28,7 @@ const allowedOrigins = new Set(
 
 app.use(cors({
   origin(origin, callback) {
-    // Permit server-to-server and same-origin requests without an Origin header.
+    // Requests without Origin are non-browser/server-to-server clients.
     if (!origin || allowedOrigins.has(origin)) return callback(null, true);
     return callback(null, false);
   },
@@ -52,4 +52,3 @@ app.get('/api/v1/database-check', databaseCheck);
 app.use('/api/v1', api);
 app.use(notFound);
 app.use(errorHandler);
-
