@@ -26,7 +26,7 @@ Fill .env locally. Never paste its contents into chat or commit it. Set producti
 - DATABASE_URL — PostgreSQL connection string
 - SUPABASE_URL — Supabase project URL
 - SUPABASE_SERVICE_ROLE_KEY — server-only secret; never expose to browser clients
-- CORS_ORIGINS — comma-separated exact origins for the Client, Admin, and Super Admin frontends
+- CORS_ORIGINS — comma-separated HTTP(S) frontend URLs for the Client, Admin, and Super Admin. Paths, query strings, fragments, and trailing slashes are automatically normalized to their origins.
 - DB_SSL=true
 - DB_POOL_MAX=10
 - API_RATE_LIMIT=100
@@ -68,7 +68,7 @@ Never run migrations against an unconfirmed production project. Take a backup an
 ## Security and operations
 - .env, credentials, private keys, and local secrets must never be committed.
 - Request body limit: 100 KB.
-- Helmet security headers and exact-origin CORS.
+- Helmet security headers and normalized exact-origin CORS; URL paths are stripped before allow-list matching.
 - Global API rate limiting.
 - Parameterized SQL queries.
 - Safe client error messages and correlation request IDs.
