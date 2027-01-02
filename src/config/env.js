@@ -12,7 +12,7 @@ const schema = z.object({
   SUPABASE_ANON_KEY: z.string().default(''),
   CORS_ORIGINS: z.string().default(''),
   API_RATE_LIMIT: z.coerce.number().int().min(1).max(10000).default(100),
-  MARKET_TIMEZONE: z.string().default('Asia/Yangon')
+  MARKET_TIMEZONE: z.string().default('America/Los_Angeles')
 }).superRefine((value, ctx) => {
   if (value.SUPABASE_URL && !z.string().url().safeParse(value.SUPABASE_URL).success) {
     ctx.addIssue({ code: 'custom', path: ['SUPABASE_URL'], message: 'Must be a valid URL' });
