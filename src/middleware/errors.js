@@ -9,7 +9,8 @@ const SAFE_MESSAGES = new Map([
   [413, 'Request body too large'],
   [415, 'Unsupported media type'],
   [422, 'Request validation failed'],
-  [429, 'Too many requests']
+  [429, 'Too many requests'],
+  [503, 'Service temporarily unavailable']
 ]);
 
 export function notFound(req, res) {
