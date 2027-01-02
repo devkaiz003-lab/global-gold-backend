@@ -1,7 +1,7 @@
 import { checkDatabase, pool } from '../config/database.js';
 
 export function root(req, res) {
-  res.json({ service: 'Global Gold Market API', version: '1.0.0', status: 'running' });
+  res.json({ service: 'Global Gold Market API', version: '1.2.0', status: 'running' });
 }
 
 export function health(req, res) {
@@ -51,16 +51,25 @@ export async function me(req, res) {
 export async function listMarketPrices(req, res) {
   if (!pool) return res.status(503).json({ error: 'Database is not configured' });
 
+  // The product is deliberately XAU-only. Return only the newest published
+  // observation for each quote currency, never unrelated assets or stale rows.
   const result = await pool.query(
     `select asset_code, currency_code, price, source, observed_at
-       from public.market_prices
-      where is_published = true
-      order by observed_at desc
-      limit 100`
+       from (
+         select distinct on (currency_code)
+                asset_code, currency_code, price, source, observed_at
+           from public.market_prices
+          where is_published = true
+            and asset_code = 'XAU'
+          order by currency_code, observed_at desc, id desc
+       ) latest
+      order by currency_code`
   );
 
+  res.set('Cache-Control', 'no-store');
   res.json({
     data: result.rows,
+    asset: 'XAU',
     note: 'Prices are only shown when supplied by a configured, verified source.'
   });
 }
