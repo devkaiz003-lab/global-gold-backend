@@ -30,13 +30,13 @@ Fill .env locally. Never paste its contents into chat or commit it. Set producti
 - DB_SSL=true
 - DB_POOL_MAX=10
 - API_RATE_LIMIT=100
-- MARKET_TIMEZONE=America/Los_Angeles — local timezone used for status display; market schedule is enforced in UTC
+- MARKET_TIMEZONE=Etc/GMT+8 — fixed UTC-8 local display timezone; market schedule is enforced in UTC
 
 ## Trading hours and closed-market notice
 The XAUUSD market schedule is evaluated in UTC, independently of the Railway host timezone:
 - Weekend closure: Friday 22:00 UTC through Sunday 22:00 UTC.
 - Daily maintenance: 22:00–23:00 UTC.
-- The configured local timezone is used to display the corresponding local day and time. America/Los_Angeles is UTC-8 during standard time and UTC-7 during daylight saving time.
+- The configured local timezone is used to display the corresponding local day and time. Etc/GMT+8 remains UTC-8 year-round, matching the supplied reference's local-time conversion.
 - Order requests are rejected server-side during weekend closure and daily maintenance. The API response includes a user-facing message, stable error code, UTC/local clock values, and schedule details so the client can show a red toast/banner like the supplied reference.
 - GET /api/v1/market/status exposes the current schedule and market status. Clients should refresh it periodically and also display the message returned by a rejected POST /api/v1/orders request.
 
