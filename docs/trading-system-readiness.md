@@ -96,6 +96,29 @@ All API contracts must be versioned, schema-validated, documented, and covered b
 7. Deposit/withdrawal providers, supported jurisdictions, KYC/AML, sanctions, fraud, tax, and applicable licensing/legal review.
 8. Production monitoring, incident response, customer dispute process, and reconciliation ownership.
 
+
+## Owner-confirmed payout and loss convention (2027-01-02)
+
+The owner confirmed that the configured percentage applies symmetrically to the stake as net profit when winning and net loss when losing. The original stake is included in the winning return; on a loss, only the configured percentage of the stake is deducted from the customer's balance.
+
+| Duration | Stake example | Rate | Winning balance change | Losing balance change |
+|---:|---:|---:|---:|---:|
+| 30 seconds | USD 1,000 | 15% | +USD 150 net; USD 1,150 returned/credited in total | -USD 150 net; USD 850 of the stake remains |
+| 60 seconds | USD 1,000* | 25% | +USD 250 net; USD 1,250 returned/credited in total | -USD 250 net; USD 750 of the stake remains |
+| 120 seconds | USD 10,000 | 30% | +USD 3,000 net; USD 13,000 returned/credited in total | -USD 3,000 net; USD 7,000 of the stake remains |
+| 180 seconds | USD 20,000 | 35% | +USD 7,000 net; USD 27,000 returned/credited in total | -USD 7,000 net; USD 13,000 of the stake remains |
+| 300 seconds | USD 30,000 | 45% | +USD 13,500 net; USD 43,500 returned/credited in total | -USD 13,500 net; USD 16,500 of the stake remains |
+
+*USD 1,000 at 60 seconds is below the owner-specified USD 1,000 minimum? It equals the minimum and is valid. The example is illustrative only.*
+
+Implementation must reserve the full stake at order acceptance so it cannot be spent twice. At settlement:
+- WIN: release/return the reserved stake and credit net profit equal to stake × rate.
+- LOSS: return the non-lost portion equal to stake × (1 - rate); the lost portion equals stake × rate.
+- TIE, stale/missing settlement quote, provider outage, rejected/void order, or interrupted settlement: do not guess an outcome. Apply a separately owner-approved refund/void policy and record the reason.
+- Use exact decimal arithmetic/minor units and a single atomic, idempotent ledger transaction. The UI must distinguish reserved stake from spendable available balance while the order is active.
+
+This confirms the payout arithmetic only; it does not approve the market-price comparison rules, tie/void policy, regulatory permissions, provider, or live execution launch.
+
 ## Current verified baseline
 
 - The client repository describes itself as a static front-end; authentication and financial workflows are not connected.
