@@ -61,6 +61,7 @@ The market-status endpoint reports availability only. Even during open market ho
 - GET /api/v1/market/status — current UTC market schedule, local display time, and availability
 - GET /api/v1/wallets/me, POST /api/v1/deposits, POST /api/v1/withdrawals, POST /api/v1/orders — financial workflows remain disabled pending implementation and review
 - GET /api/v1/owner/overview, /admins, /users, /referrals, /audit — OWNER-only management views (maximum 100 rows per list in this initial API)
+- GET /api/v1/admin/overview, /admin/customers, /admin/activity — ADMIN-only dashboard views; customer queries are always scoped by the authenticated admin's immutable `referred_by_admin_id`
 - POST /api/v1/owner/admins and /owner/users — OWNER-only account provisioning; admin referral codes are server-generated
 - PATCH /api/v1/owner/admins/:id and /owner/users/:id — OWNER-only account lifecycle actions (SUSPEND, ACTIVATE, DELETE as soft deletion)
 - GET /api/v1/reports — owner/admin placeholder, intentionally returns 501
