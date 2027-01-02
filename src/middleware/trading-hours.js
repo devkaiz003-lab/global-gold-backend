@@ -1,25 +1,58 @@
 import { env } from '../config/env.js';
 
-const weekdayFormatter = timezone => new Intl.DateTimeFormat('en-US', {
-  timeZone: timezone,
-  weekday: 'short',
-  hour: '2-digit',
-  minute: '2-digit',
-  hourCycle: 'h23'
-});
+const partsFor = (date, timezone) => Object.fromEntries(
+  new Intl.DateTimeFormat('en-US', {
+    timeZone: timezone,
+    weekday: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23'
+  }).formatToParts(date).map(part => [part.type, part.value])
+);
+
+const minuteOfDay = parts => Number(parts.hour) * 60 + Number(parts.minute);
 
 export function getTradingStatus(now = new Date(), timezone = env.MARKET_TIMEZONE) {
-  const parts = Object.fromEntries(
-    weekdayFormatter(timezone).formatToParts(now).map(part => [part.type, part.value])
+  const utc = partsFor(now, 'UTC');
+  const local = partsFor(now, timezone);
+  const utcMinute = minuteOfDay(utc);
+  const utcDay = utc.weekday;
+  const weekendClosed = (
+    (utcDay === 'Fri' && utcMinute >= 22 * 60) ||
+    utcDay === 'Sat' ||
+    (utcDay === 'Sun' && utcMinute < 22 * 60)
   );
-  const weekend = parts.weekday === 'Sat' || parts.weekday === 'Sun';
+  const maintenance = !weekendClosed && utcMinute >= 22 * 60 && utcMinute < 23 * 60;
+
+  let reason = 'TRADING_DAY_OPEN';
+  if (weekendClosed) reason = 'WEEKEND_CLOSED';
+  else if (maintenance) reason = 'DAILY_MAINTENANCE';
+
+  const isOpen = !weekendClosed && !maintenance;
+  const localTime = `${local.hour}:${local.minute}`;
+  const utcTime = `${utc.hour}:${utc.minute}`;
+
+  const message = weekendClosed
+    ? 'XAUUSD is currently closed. Please place orders after the market opens.'
+    : maintenance
+      ? 'XAUUSD is temporarily unavailable due to daily maintenance. Please try again after maintenance ends.'
+      : 'XAUUSD market hours are open.';
 
   return {
-    isOpen: !weekend,
-    reason: weekend ? 'WEEKEND_CLOSED' : 'TRADING_FEATURE_NOT_ENABLED',
+    isOpen,
+    reason,
     timezone,
-    localDay: parts.weekday,
-    localTime: `${parts.hour}:${parts.minute}`
+    utcDay,
+    utcTime,
+    localDay: local.weekday,
+    localTime,
+    schedule: {
+      weekendClosedUtc: 'Friday 22:00 - Sunday 22:00',
+      weekendClosedLocal: 'Friday 14:00 - Sunday 14:00 (UTC-8 reference)',
+      dailyMaintenanceUtc: '22:00 - 23:00',
+      dailyMaintenanceLocal: '14:00 - 15:00 (UTC-8 reference)'
+    },
+    message
   };
 }
 
@@ -27,8 +60,10 @@ export function requireTradingDay(req, res, next) {
   const status = getTradingStatus();
   if (!status.isOpen) {
     return res.status(403).json({
-      error: 'Trading is unavailable on Saturdays and Sundays.',
-      code: 'WEEKEND_TRADING_DISABLED',
+      error: status.message,
+      code: status.reason === 'WEEKEND_CLOSED'
+        ? 'WEEKEND_TRADING_DISABLED'
+        : 'DAILY_MARKET_MAINTENANCE',
       market: status
     });
   }
@@ -40,14 +75,16 @@ export function marketStatus(req, res) {
   res.set('Cache-Control', 'no-store');
   res.json({
     asset: 'XAU',
+    symbol: 'XAUUSD',
     tradingDayAllowed: status.isOpen,
     tradingEnabled: false,
-    status: status.isOpen ? 'TRADING_ENGINE_NOT_ENABLED' : 'WEEKEND_CLOSED',
+    status: status.reason,
     timezone: status.timezone,
+    utcDay: status.utcDay,
+    utcTime: status.utcTime,
     localDay: status.localDay,
     localTime: status.localTime,
-    message: status.isOpen
-      ? 'The trading day is open, but order execution is not enabled yet.'
-      : 'Trading is always restricted on Saturdays and Sundays.'
+    schedule: status.schedule,
+    message: status.message
   });
 }
