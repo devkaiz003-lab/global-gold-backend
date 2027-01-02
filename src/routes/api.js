@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { me, listMarketPrices, disabledFinancialFeature } from '../controllers/core.js';
 import { marketStatus, requireTradingDay } from '../middleware/trading-hours.js';
+import { getXauQuote } from '../services/xau-quote.js';
 
 const router = Router();
 
@@ -9,6 +10,7 @@ router.get('/auth/me', requireAuth, me);
 router.get('/users/me', requireAuth, me);
 router.get('/profiles/me', requireAuth, me);
 router.get('/market/prices', listMarketPrices);
+router.get('/market/quote', getXauQuote);
 router.get('/market/status', marketStatus);
 
 router.get('/wallets/me', requireAuth, disabledFinancialFeature);
