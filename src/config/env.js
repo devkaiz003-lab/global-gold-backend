@@ -11,7 +11,8 @@ const schema = z.object({
   SUPABASE_SERVICE_ROLE_KEY: z.string().default(''),
   SUPABASE_ANON_KEY: z.string().default(''),
   CORS_ORIGINS: z.string().default(''),
-  API_RATE_LIMIT: z.coerce.number().int().min(1).max(10000).default(100)
+  API_RATE_LIMIT: z.coerce.number().int().min(1).max(10000).default(100),
+  MARKET_TIMEZONE: z.string().default('Asia/Yangon')
 }).superRefine((value, ctx) => {
   if (value.SUPABASE_URL && !z.string().url().safeParse(value.SUPABASE_URL).success) {
     ctx.addIssue({ code: 'custom', path: ['SUPABASE_URL'], message: 'Must be a valid URL' });
@@ -24,13 +25,7 @@ const schema = z.object({
     } catch {
       valid = false;
     }
-    if (!valid) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['DATABASE_URL'],
-        message: 'Must be a valid PostgreSQL connection URL'
-      });
-    }
+    if (!valid) ctx.addIssue({ code: 'custom', path: ['DATABASE_URL'], message: 'Must be a valid PostgreSQL connection URL' });
   }
   const origins = value.CORS_ORIGINS.split(',').map(origin => origin.trim()).filter(Boolean);
   for (const origin of origins) {
@@ -42,19 +37,18 @@ const schema = z.object({
       validOrigin = false;
     }
     if (!validOrigin) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['CORS_ORIGINS'],
-        message: 'Every entry must be an exact HTTP(S) origin without a path'
-      });
+      ctx.addIssue({ code: 'custom', path: ['CORS_ORIGINS'], message: 'Every entry must be an exact HTTP(S) origin without a path' });
       break;
     }
   }
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: value.MARKET_TIMEZONE }).format(new Date());
+  } catch {
+    ctx.addIssue({ code: 'custom', path: ['MARKET_TIMEZONE'], message: 'Must be a valid IANA timezone' });
+  }
   if (value.NODE_ENV === 'production') {
     for (const key of ['DATABASE_URL', 'SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY', 'CORS_ORIGINS']) {
-      if (!value[key]) {
-        ctx.addIssue({ code: 'custom', path: [key], message: 'Required in production' });
-      }
+      if (!value[key]) ctx.addIssue({ code: 'custom', path: [key], message: 'Required in production' });
     }
   }
 });
