@@ -19,8 +19,8 @@ async function withServer(run) {
   }
 }
 
-test('GET /health returns process liveness', async () => {
-  await withServer(async (baseUrl) => {
+test('GET /health returns process liveness and a request id', async () => {
+  await withServer(async baseUrl => {
     const response = await fetch(`${baseUrl}/health`);
     assert.equal(response.status, 200);
     const body = await response.json();
@@ -31,17 +31,18 @@ test('GET /health returns process liveness', async () => {
 });
 
 test('GET / returns service identity', async () => {
-  await withServer(async (baseUrl) => {
+  await withServer(async baseUrl => {
     const response = await fetch(`${baseUrl}/`);
     assert.equal(response.status, 200);
     const body = await response.json();
     assert.equal(body.service, 'Global Gold Market API');
     assert.equal(body.status, 'running');
+    assert.equal(body.version, '1.2.0');
   });
 });
 
 test('unknown routes return JSON 404', async () => {
-  await withServer(async (baseUrl) => {
+  await withServer(async baseUrl => {
     const response = await fetch(`${baseUrl}/not-a-real-route`);
     assert.equal(response.status, 404);
     assert.equal((await response.json()).error, 'Route not found');
@@ -49,7 +50,7 @@ test('unknown routes return JSON 404', async () => {
 });
 
 test('invalid JSON is rejected with a safe 400 response', async () => {
-  await withServer(async (baseUrl) => {
+  await withServer(async baseUrl => {
     const response = await fetch(`${baseUrl}/api/v1/orders`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -60,18 +61,25 @@ test('invalid JSON is rejected with a safe 400 response', async () => {
   });
 });
 
-test('published market prices fail closed when the database is unavailable', async () => {
-  await withServer(async (baseUrl) => {
+test('published XAU market prices fail closed when database is unavailable', async () => {
+  await withServer(async baseUrl => {
     const response = await fetch(`${baseUrl}/api/v1/market/prices`);
     assert.equal(response.status, 503);
     assert.equal((await response.json()).error, 'Database is not configured');
   });
 });
 
-test('financial endpoints require authentication before reaching disabled handler', async () => {
-  await withServer(async (baseUrl) => {
+test('financial endpoints require authentication before disabled handler', async () => {
+  await withServer(async baseUrl => {
     const response = await fetch(`${baseUrl}/api/v1/orders`, { method: 'POST' });
     assert.equal(response.status, 401);
     assert.equal((await response.json()).error, 'Bearer access token required');
+  });
+});
+
+test('unknown methods are safely handled', async () => {
+  await withServer(async baseUrl => {
+    const response = await fetch(`${baseUrl}/health`, { method: 'POST' });
+    assert.equal(response.status, 404);
   });
 });
