@@ -16,9 +16,45 @@ const schema = z.object({
   if (value.SUPABASE_URL && !z.string().url().safeParse(value.SUPABASE_URL).success) {
     ctx.addIssue({ code: 'custom', path: ['SUPABASE_URL'], message: 'Must be a valid URL' });
   }
+  if (value.DATABASE_URL) {
+    let valid = false;
+    try {
+      const url = new URL(value.DATABASE_URL);
+      valid = ['postgres:', 'postgresql:'].includes(url.protocol);
+    } catch {
+      valid = false;
+    }
+    if (!valid) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['DATABASE_URL'],
+        message: 'Must be a valid PostgreSQL connection URL'
+      });
+    }
+  }
+  const origins = value.CORS_ORIGINS.split(',').map(origin => origin.trim()).filter(Boolean);
+  for (const origin of origins) {
+    let validOrigin = false;
+    try {
+      const url = new URL(origin);
+      validOrigin = ['http:', 'https:'].includes(url.protocol) && url.origin === origin;
+    } catch {
+      validOrigin = false;
+    }
+    if (!validOrigin) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['CORS_ORIGINS'],
+        message: 'Every entry must be an exact HTTP(S) origin without a path'
+      });
+      break;
+    }
+  }
   if (value.NODE_ENV === 'production') {
-    for (const key of ['DATABASE_URL', 'SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY']) {
-      if (!value[key]) ctx.addIssue({ code: 'custom', path: [key], message: 'Required in production' });
+    for (const key of ['DATABASE_URL', 'SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY', 'CORS_ORIGINS']) {
+      if (!value[key]) {
+        ctx.addIssue({ code: 'custom', path: [key], message: 'Required in production' });
+      }
     }
   }
 });
