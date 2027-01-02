@@ -229,7 +229,8 @@ export async function updateOwnerAccount(req, res, next) {
       const found = await client.query(
         'select id, role, status, status_reason from public.profiles where id=$1 for update', [targetId]);
       const before = found.rows[0];
-      if (!before || !['ADMIN','CUSTOMER'].includes(before.role)) fail(404, 'Account not found');
+      const expectedRole = req.path.startsWith('/owner/admins/') ? 'ADMIN' : 'CUSTOMER';
+      if (!before || before.role !== expectedRole) fail(404, 'Account not found');
       const status = action === 'ACTIVATE' ? 'ACTIVE' : action === 'SUSPEND' ? 'SUSPENDED' : 'DELETED';
       const result = await client.query(
         `update public.profiles set status=$2, status_reason=$3, status_changed_at=now(), updated_at=now()
