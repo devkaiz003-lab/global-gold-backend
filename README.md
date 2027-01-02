@@ -60,17 +60,21 @@ The market-status endpoint reports availability only. Even during open market ho
 - GET /api/v1/market/quote — validated, read-only XAU/USD indicative reference quote
 - GET /api/v1/market/status — current UTC market schedule, local display time, and availability
 - GET /api/v1/wallets/me, POST /api/v1/deposits, POST /api/v1/withdrawals, POST /api/v1/orders — financial workflows remain disabled pending implementation and review
+- GET /api/v1/owner/overview, /admins, /users, /referrals, /audit — OWNER-only management views (maximum 100 rows per list in this initial API)
+- POST /api/v1/owner/admins and /owner/users — OWNER-only account provisioning; admin referral codes are server-generated
+- PATCH /api/v1/owner/admins/:id and /owner/users/:id — OWNER-only account lifecycle actions (SUSPEND, ACTIVATE, DELETE as soft deletion)
 - GET /api/v1/reports — owner/admin placeholder, intentionally returns 501
 
-Authentication verifies the Supabase access token and reads the role from public.profiles. A missing profile fails closed. Users cannot self-assign elevated roles through user metadata.
+Authentication verifies the Supabase access token and reads the role and account status from public.profiles. Missing profiles and non-ACTIVE accounts fail closed. Owner management routes require the server-derived OWNER role; no request-body role or owner identity is trusted. Owner-created account provisioning uses the Supabase Admin API server-side, compensates by deleting a newly created Auth user if the database transaction fails, and records account lifecycle events in the owner audit log.
 
 ## Database migrations
 Review and apply migrations in order to the intended Supabase project:
 1. supabase/migrations/202701010001_initial_schema.sql
 2. supabase/migrations/202701010002_profile_bootstrap.sql
 3. supabase/migrations/202701020001_gold_only_market.sql
+4. supabase/migrations/202701020002_owner_admin_management.sql
 
-The profile bootstrap migration creates a CUSTOMER profile for newly created Supabase Auth users. It never accepts a role from user metadata. The gold-only migration prevents new non-XAU market-price rows; existing historical non-XAU rows are retained for deliberate review. Review and clean legacy rows under an approved data-retention plan before validating the constraint.
+The profile bootstrap migration creates a CUSTOMER profile for newly created Supabase Auth users. It never accepts a role from user metadata. The owner-management migration adds account status, immutable referral attribution fields, unique GM + four-digit admin referral codes, and an append-only owner audit log. The gold-only migration prevents new non-XAU market-price rows; existing historical non-XAU rows are retained for deliberate review. Review and clean legacy rows under an approved data-retention plan before validating the constraint.
 
 Never run migrations against an unconfirmed production project. Take a backup and verify the target Supabase project first.
 
