@@ -32,6 +32,14 @@ Fill .env locally. Never paste its contents into chat or commit it. Set producti
 - API_RATE_LIMIT=100
 - MARKET_TIMEZONE=Etc/GMT+8 — fixed UTC-8 local display timezone; market schedule is enforced in UTC
 
+## XAU/USD reference-price provider
+
+`GET /api/v1/market/quote` fetches the XAU/USD spot reference from the public XAUS API (`https://xaus.com/api/v1/spot?compact=1`). No API key is required. XAUS documents a 30-second quote cadence, free commercial use, and a 120-request/minute per-IP limit. The backend caches successful fresh responses briefly, applies a five-second request timeout, validates price bounds and provider timestamps/data-state, and exposes only XAU/USD fields to clients.
+
+The response explicitly includes `provider`, `asOf`, `freshness`, `ageSeconds`, `usableForSimulator`, `executionEligible: false`, and a disclosure. A stale or unavailable response must never be used to open a simulated position. If the upstream fails after a valid quote was cached, the last quote is returned only as stale and `usableForSimulator: false`; with no cached quote the endpoint fails closed with HTTP 503.
+
+**Critical limitation:** XAUS describes its rates as indicative mid-market reference prices, not tradable bid/ask quotes, and explicitly says not to use them for settlement, execution, or contractual valuation. This integration is for transparent display/reference and simulator UI only. It does not authorize or enable financial trading, generated settlement prices, deposits, withdrawals, or real-money operations. Any future settlement source requires separately approved licensed data and business rules. Public displays should include a visible credit link to [XAUS](https://xaus.com/api).
+
 ## Trading hours and closed-market notice
 The XAUUSD market schedule is evaluated in UTC, independently of the Railway host timezone:
 - Weekend closure: Friday 22:00 UTC through Sunday 22:00 UTC.
@@ -40,7 +48,7 @@ The XAUUSD market schedule is evaluated in UTC, independently of the Railway hos
 - Order requests are rejected server-side during weekend closure and daily maintenance. The API response includes a user-facing message, stable error code, UTC/local clock values, and schedule details so the client can show a red toast/banner like the supplied reference.
 - GET /api/v1/market/status exposes the current schedule and market status. Clients should refresh it periodically and also display the message returned by a rejected POST /api/v1/orders request.
 
-The market-status endpoint reports availability only. Even during open market hours, order execution remains disabled until the trading engine, verified XAU price feed, risk checks, and owner-approved execution rules are implemented and reviewed.
+The market-status endpoint reports availability only. Even during open market hours, order execution remains disabled until the trading engine, licensed settlement-grade XAU price feed, risk checks, and owner-approved execution rules are implemented and reviewed.
 
 ## Routes
 - GET / — service identity
@@ -49,6 +57,7 @@ The market-status endpoint reports availability only. Even during open market ho
 - GET /api/v1/database-check — database connectivity
 - GET /api/v1/auth/me, /users/me, /profiles/me — authenticated user/profile
 - GET /api/v1/market/prices — latest published XAU prices, grouped by quote currency
+- GET /api/v1/market/quote — validated, read-only XAU/USD indicative reference quote
 - GET /api/v1/market/status — current UTC market schedule, local display time, and availability
 - GET /api/v1/wallets/me, POST /api/v1/deposits, POST /api/v1/withdrawals, POST /api/v1/orders — financial workflows remain disabled pending implementation and review
 - GET /api/v1/reports — owner/admin placeholder, intentionally returns 501
@@ -66,7 +75,7 @@ The profile bootstrap migration creates a CUSTOMER profile for newly created Sup
 Never run migrations against an unconfirmed production project. Take a backup and verify the target Supabase project first.
 
 ## Security and operations
-- .env, credentials, private keys, and local secrets must never be committed.
+- .env, credentials, private keys, and provider secrets must never be committed.
 - Request body limit: 100 KB.
 - Helmet security headers and normalized exact-origin CORS; URL paths are stripped before allow-list matching.
 - Global API rate limiting.
@@ -77,7 +86,7 @@ Never run migrations against an unconfirmed production project. Take a backup an
 - Graceful shutdown.
 
 ## Not implemented / must not be assumed available
-No deposit provider, withdrawal provider, audited wallet ledger posting procedure, order matching/execution, verified market-data provider, KYC/AML, compliance decisioning, or reconciliation integration is implemented. Financial endpoints deliberately remain disabled. Do not accept customer funds or claim live trading is available.
+No deposit provider, withdrawal provider, audited wallet ledger posting procedure, order matching/execution, settlement-grade market-data source, KYC/AML, compliance decisioning, or reconciliation integration is implemented. Financial endpoints deliberately remain disabled. Do not accept customer funds or claim live trading is available.
 
 ## Railway
 The included railway.json uses Railpack, npm start, and /health. Configure the Railway service root directory to the backend repository root. Configure production variables before deployment.
