@@ -11,7 +11,14 @@ const schema = z.object({
   SUPABASE_URL: z.string().default(''),
   SUPABASE_SERVICE_ROLE_KEY: z.string().default(''),
   SUPABASE_ANON_KEY: z.string().default(''),
-  CORS_ORIGINS: z.string().default('').transform(normalizeCorsOrigins),
+  CORS_ORIGINS: z.string().default('').transform((raw, ctx) => {
+    try {
+      return normalizeCorsOrigins(raw);
+    } catch (error) {
+      ctx.addIssue({ code: 'custom', message: error.message });
+      return z.NEVER;
+    }
+  }),
   API_RATE_LIMIT: z.coerce.number().int().min(1).max(10000).default(100),
   MARKET_TIMEZONE: z.string().default('Etc/GMT+8')
 }).superRefine((value, ctx) => {
